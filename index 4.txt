@@ -1,0 +1,1363 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>旅遊規劃</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: "Noto Sans TC", system-ui, sans-serif; color: #3f3d48;
+    /* 水彩暈染背景 */
+    background:
+      radial-gradient(ellipse at 10% 10%, rgba(200,160,165,.28), transparent 45%),
+      radial-gradient(ellipse at 90% 20%, rgba(150,180,195,.3), transparent 50%),
+      radial-gradient(ellipse at 30% 80%, rgba(205,190,150,.25), transparent 50%),
+      radial-gradient(ellipse at 85% 85%, rgba(160,190,165,.3), transparent 50%),
+      #ece6da;
+    background-attachment: fixed; min-height: 100vh;
+  }
+  header {
+    margin: 12px; padding: 18px 16px; border-radius: 28px 22px 30px 20px;
+    background: linear-gradient(135deg, #7d93ad, #9787a8);
+    color: #fff; box-shadow: 0 10px 0 rgba(90,110,170,.25), 0 14px 24px rgba(90,110,170,.3);
+  }
+  header h1 { margin: 0 0 10px; font-size: 24px; text-shadow: 2px 3px 0 rgba(0,0,0,.15); }
+  header input { border: none; border-radius: 14px; padding: 8px 10px; font-size: 15px; background: #f4f0e8; box-shadow: inset 0 2px 4px rgba(0,0,0,.12); }
+  .tabs { display: flex; gap: 8px; padding: 0 12px 8px; position: sticky; top: 0; z-index: 2; }
+  .tabs button {
+    flex: 1; padding: 12px; border: none; font-size: 16px; cursor: pointer; color: #5a5870;
+    border-radius: 18px 14px 20px 16px; background: #e8e2d6;
+    box-shadow: 0 5px 0 rgba(150,140,180,.3); transition: transform .1s;
+  }
+  .tabs button.on { background: linear-gradient(135deg, #c9a48a, #b8858f); color: #fff; font-weight: bold; box-shadow: 0 5px 0 rgba(220,110,130,.45); }
+  .tabs button:active { transform: translateY(4px); box-shadow: 0 1px 0 rgba(150,140,180,.3); }
+  main { max-width: 640px; margin: 0 auto; padding: 4px 12px 24px; }
+  .card {
+    position: relative; padding: 16px; margin-bottom: 18px;
+    border-radius: 26px 18px 24px 20px;
+    background: linear-gradient(160deg, #f3efe7, #ebe5da);
+    box-shadow: 0 8px 0 rgba(180,170,200,.28), 0 12px 22px rgba(120,110,150,.18);
+  }
+  /* 水彩色塊點綴 */
+  .card::before {
+    content: ""; position: absolute; width: 90px; height: 70px; top: -14px; right: -8px; z-index: -1;
+    border-radius: 50% 40% 55% 45%; background: rgba(200,165,140,.25); filter: blur(6px);
+  }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .row > * { flex: 1; min-width: 100px; }
+  input, select { width: 100%; padding: 9px 10px; border: 2px solid rgba(160,150,200,.35); border-radius: 14px; font-size: 15px; margin-top: 6px; background: #f6f3ec; }
+  input:focus, select:focus { outline: none; border-color: #a99be6; }
+  button.pri {
+    width: 100%; margin-top: 10px; padding: 11px; font-size: 16px; color: #fff; cursor: pointer; border: none;
+    border-radius: 18px 14px 20px 16px; background: linear-gradient(135deg, #7fa89c, #6f8fae);
+    box-shadow: 0 6px 0 rgba(70,130,170,.45); transition: transform .1s;
+  }
+  button.pri:active { transform: translateY(5px); box-shadow: 0 1px 0 rgba(70,130,170,.45); }
+  .del { background: none; border: none; color: #e07a8a; cursor: pointer; font-size: 18px; }
+  .item { display: flex; align-items: center; justify-content: space-between; padding: 9px 0; border-bottom: 2px dashed rgba(180,170,210,.35); }
+  .mut { color: #8a8799; font-size: 13px; }
+  h3 { margin: 0 0 8px; color: #665c86; }
+  .big { font-size: 24px; font-weight: bold; color: #a86f80; }
+  .bar { height: 14px; background: rgba(200,195,225,.4); border-radius: 10px; overflow: hidden; margin-top: 4px; box-shadow: inset 0 2px 3px rgba(0,0,0,.1); }
+  .bar div { height: 100%; border-radius: 10px; background: linear-gradient(90deg, #9cbfae, #8ba6c2); }
+  .over .bar div { background: linear-gradient(90deg, #ffb199, #f2708a); }
+  .done span { text-decoration: line-through; color: #aaa; }
+  /* Q 版：圓潤字體、會彈跳的小吉祥物 */
+  body, button, input, select { font-family: "Varela Round", "jf open 粉圓", "Noto Sans TC", system-ui, sans-serif; }
+  .mascot { display: inline-block; font-size: 30px; animation: bounce 1.6s ease-in-out infinite; }
+  .mascot + .mascot, h1 .mascot:last-child { animation-delay: .4s; }
+  @keyframes bounce { 0%,100% { transform: translateY(0) rotate(-5deg); } 50% { transform: translateY(-8px) rotate(5deg); } }
+  .card { border: 3px solid rgba(255,255,255,.45); }
+  .tabs button, button.pri { font-weight: bold; letter-spacing: 1px; }
+  input[type=checkbox] { transform: scale(1.4); accent-color: #b8858f; }
+  textarea { width: 100%; padding: 10px; border: 2px solid rgba(160,150,200,.35); border-radius: 14px; font-size: 15px; margin-top: 6px; background: #f6f3ec; font-family: inherit; resize: vertical; line-height: 1.6; }
+  .dimg { max-width: 100%; border-radius: 14px; margin-top: 8px; }
+  .diary-text { white-space: pre-wrap; line-height: 1.7; margin-top: 6px; }
+  .tabs { gap: 5px; }
+  .tabs button { padding: 10px 2px; font-size: 13px; letter-spacing: 0; }
+  .wx { display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 8px; }
+  .wx div { text-align: center; background: #f6f3ec; border-radius: 14px; padding: 8px 4px; }
+  .wx b { display: block; font-size: 26px; }
+  section { display: none; }
+  section.on { display: block; }
+
+  /* 護眼調整：背景柔和偏暗、字放大 */
+  body { font-size: 18px; line-height: 1.6;
+    background:
+      radial-gradient(ellipse at 10% 10%, rgba(170,130,135,.25), transparent 45%),
+      radial-gradient(ellipse at 90% 20%, rgba(120,150,165,.25), transparent 50%),
+      radial-gradient(ellipse at 30% 80%, rgba(175,160,120,.2), transparent 50%),
+      radial-gradient(ellipse at 85% 85%, rgba(130,160,135,.25), transparent 50%),
+      #cfc8bb; background-attachment: fixed; }
+  .card { background: linear-gradient(160deg, #e3ddd2, #d9d2c6); }
+  input, select, textarea, header input { font-size: 18px; background: #ebe6dc; }
+  .wx div { background: #e6e0d5; }
+  header h1 { font-size: 28px; }
+  .tabs button { font-size: 16px; }
+  .mut { font-size: 15px; color: #6f6c7e; }
+  button { font-size: 18px; }
+  .big { font-size: 28px; }
+  .tabs { flex-wrap: wrap; }
+  .tabs button { flex: 1 1 30%; font-size: 15px; }
+  label.pri, a.pri { display: block; margin-top: 10px; padding: 11px; font-size: 18px; font-weight: bold; color: #fff; cursor: pointer;
+    border-radius: 18px 14px 20px 16px; background: linear-gradient(135deg, #7fa89c, #6f8fae); box-shadow: 0 6px 0 rgba(70,130,170,.45); }
+  label.pri.soft { background: #d9cfc0; color: #5a5870; }
+  .vh { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+  .filebtn { position: relative; }
+  .filebtn { display: block; text-align: center; text-decoration: none; box-sizing: border-box; }
+  .vthumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; margin-top: 10px; }
+  .vthumb { position: relative; background: #e6e0d5; border-radius: 12px; padding: 4px; text-align: center; }
+  .vthumb img { width: 100%; height: 80px; object-fit: cover; border-radius: 8px; }
+  .vthumb span { position: absolute; top: 6px; left: 8px; background: rgba(0,0,0,.55); color: #fff; border-radius: 10px; padding: 0 7px; font-size: 14px; }
+  .vthumb button { border: none; background: transparent; font-size: 18px; padding: 2px 6px; cursor: pointer; }
+  .vcanvas { width: 100%; max-height: 60vh; object-fit: contain; background: #000; border-radius: 14px; display: block; margin: 0 auto 8px; }
+  button.pri.soft { background: #d9cfc0; color: #5a5870; }
+  .item .acts { display: flex; gap: 6px; flex-shrink: 0; }
+  button.edit { border: none; background: #e6e0d5; border-radius: 10px; padding: 4px 8px; cursor: pointer; }
+  .item .place { font-size: 19px; font-weight: bold; }
+  #fxOut { font-size: 30px; font-weight: bold; color: #7a5566; margin: 12px 0 4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="mascot">🐻‍❄️</span> 旅遊規劃 <span class="mascot">🎒</span></h1>
+  <div class="row">
+    <input id="tripName" placeholder="旅行名稱，例如：東京五天">
+    <input id="startDate" type="date">
+    <input id="days" type="number" min="1" max="30" placeholder="天數">
+  </div>
+</header>
+
+<div class="tabs">
+  <button data-tab="plan" class="on">🗺️ 行程</button>
+  <button data-tab="money">🐷 預算</button>
+  <button data-tab="pack">🧳 打包</button>
+  <button data-tab="diary">📔 日記</button>
+  <button data-tab="geo">🌤️ 天氣地圖</button>
+  <button data-tab="fx">💱 匯率</button>
+  <button data-tab="video">🎬 照片影片</button>
+</div>
+
+<main>
+  <!-- 行程 -->
+  <section id="plan" class="on">
+    <div class="card">
+      <h3>🪄 幫我排行程</h3>
+      <div class="mut">打地點和天數，從內建景點資料庫排出第一版，再自己改。目前有：沖繩、東京、大阪、首爾。</div>
+      <div class="row">
+        <input id="tDest" list="tDestList" placeholder="地點，例如：沖繩">
+        <input id="tDays" type="number" min="1" max="30" placeholder="天數">
+      </div>
+      <datalist id="tDestList"><option value="沖繩"><option value="東京"><option value="大阪"><option value="首爾"></datalist>
+      <button class="pri" id="tGo">幫我排行程</button>
+      <button class="pri soft" id="tOkinawa">🌺 直接用「沖繩四日遊」範本</button>
+      <div id="tStatus" class="mut"></div>
+      <div class="mut">沖繩四日範本的景點 2026/12/15 查過網路資料；其他城市和沖繩加長的天數是常見熱門景點，營業時間出發前請再確認。</div>
+    </div>
+    <div class="card">
+      <h3>✈️ 找機票和飯店</h3>
+      <div class="mut">用上面的目的地、出發日期和天數，打開比價網站的搜尋頁。即時價格要在打開的網頁看，這裡不會幫你訂。</div>
+      <div class="row">
+        <select id="fFrom">
+          <option value="TPE">桃園機場 TPE</option><option value="TSA">松山機場 TSA</option>
+          <option value="KHH">高雄機場 KHH</option><option value="RMQ">台中機場 RMQ</option>
+        </select>
+        <input id="fPeople" type="number" min="1" max="9" value="2" placeholder="人數">
+      </div>
+      <div class="row">
+        <button class="pri" id="fGoogle">Google 機票</button>
+        <button class="pri" id="fSky">Skyscanner</button>
+      </div>
+      <div class="row">
+        <button class="pri" id="fHotel">Booking 飯店</button>
+        <button class="pri" id="fGHotel">Google 飯店</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3 id="pFormTitle">📍 新增行程</h3>
+      <div class="row">
+        <select id="pDay"></select>
+        <input id="pTime" type="time">
+      </div>
+      <input id="pPlace" placeholder="地點或活動，例如：淺草寺">
+      <input id="pNote" placeholder="備註（選填），例如：搭地鐵銀座線">
+      <button class="pri" id="addPlan">加入行程</button>
+      <button class="pri soft" id="cancelEdit" hidden>取消修改</button>
+    </div>
+    <div class="card">
+      <h3>📄 從 PDF 匯入行程</h3>
+      <div class="mut">選別人傳給你的行程 PDF，App 會找出「第幾天」和時間，列出來讓你勾選。掃描成圖片的 PDF 讀不到文字。</div>
+      <input id="pdfFile" type="file" accept="application/pdf">
+      <div id="pdfStatus" class="mut"></div>
+      <div id="pdfPreview"></div>
+      <button class="pri" id="pdfAdd" hidden>把勾選的加進行程</button>
+    </div>
+    <div id="planList"></div>
+  </section>
+
+  <!-- 預算 -->
+  <section id="money">
+    <div class="card">
+      <h3>💰 總預算</h3>
+      <input id="budget" type="number" min="0" placeholder="例如：30000">
+      <p>已花 <span class="big" id="spent">0</span> 元，剩下 <span class="big" id="left">0</span> 元</p>
+      <div class="bar" id="totalBarWrap"><div id="totalBar" style="width:0"></div></div>
+    </div>
+    <div class="card">
+      <h3>✏️ 記一筆花費</h3>
+      <div class="row">
+        <select id="mCat">
+          <option>交通</option><option>住宿</option><option>餐飲</option>
+          <option>門票</option><option>購物</option><option>其他</option>
+        </select>
+        <input id="mAmt" type="number" min="0" placeholder="金額">
+      </div>
+      <input id="mNote" placeholder="說明，例如：機票">
+      <button class="pri" id="addMoney">記下來</button>
+    </div>
+    <div class="card">
+      <h3>📊 各類花費</h3>
+      <div id="catBars"></div>
+    </div>
+    <div class="card">
+      <h3>🧾 花費明細</h3>
+      <div id="moneyList"></div>
+    </div>
+  </section>
+
+  <!-- 打包 -->
+  <section id="pack">
+    <div class="card">
+      <h3>🎀 打包清單 <span class="mut" id="packCount"></span></h3>
+      <div class="row">
+        <input id="packItem" placeholder="新增物品">
+      </div>
+      <button class="pri" id="addPack">加入清單</button>
+    </div>
+    <div class="card" id="packList"></div>
+  </section>
+  <!-- 天氣地圖 -->
+  <section id="geo">
+    <div class="card">
+      <h3>📍 目的地</h3>
+      <div class="row">
+        <input id="gCity" placeholder="城市名稱，例如：東京、Kyoto">
+      </div>
+      <button class="pri" id="gSearch">查天氣和地圖</button>
+      <div id="gStatus" class="mut"></div>
+    </div>
+    <div class="card">
+      <h3>📅 指定日期的天氣和穿搭</h3>
+      <input id="gDate" type="date">
+      <button class="pri" id="gDayBtn">預估這天的天氣</button>
+      <div id="gDayResult"></div>
+      <a class="mut" href="https://www.cwa.gov.tw/" target="_blank" rel="noopener">在台灣旅遊？到中央氣象署看官方預報 ↗</a>
+    </div>
+    <div class="card">
+      <h3>🌤️ 未來 7 天天氣</h3>
+      <div id="gWeather" class="mut">輸入目的地後會顯示。</div>
+    </div>
+    <div class="card">
+      <h3>🗺️ 地圖</h3>
+      <div id="gMap" style="height:320px;border-radius:14px;"></div>
+      <div id="gLegend"></div>
+      <button class="pri" id="gPins">把行程地點標到地圖上</button>
+      <div class="mut">地點用名稱搜尋，找不到的會略過；寫清楚一點比較準，例如「淺草寺 東京」。</div>
+    </div>
+  </section>
+
+  <!-- 日記 -->
+  <section id="diary">
+    <div class="card">
+      <h3>📔 寫今天的日記</h3>
+      <div class="row">
+        <select id="dDay"></select>
+        <select id="dMood">
+          <option>😊 開心</option><option>🤩 超棒</option><option>😌 放鬆</option>
+          <option>😴 好累</option><option>🤔 普通</option><option>😢 有點難過</option>
+        </select>
+        <select id="dWeather">
+          <option>☀️ 晴天</option><option>⛅ 多雲</option><option>🌧️ 下雨</option>
+          <option>❄️ 下雪</option><option>🌬️ 有風</option>
+        </select>
+      </div>
+      <input id="dTitle" placeholder="標題，例如：第一次吃到道地拉麵">
+      <textarea id="dText" rows="6" placeholder="今天去了哪裡、吃了什麼、有什麼好玩的事…"></textarea>
+      <label class="mut" for="dPhoto">放一張照片（選填）</label>
+      <input id="dPhoto" type="file" accept="image/*">
+      <img id="dPreview" alt="照片預覽" hidden class="dimg">
+      <button class="pri" id="addDiary">存下日記</button>
+    </div>
+    <div id="diaryList"></div>
+  </section>
+  <!-- 照片影片 -->
+  <section id="video">
+    <div class="card">
+      <h3>🎬 照片做成影片 <span class="mut" id="vCount"></span></h3>
+      <div class="mut">照片只在這台平板上處理，不會上傳到任何地方。</div>
+      <label class="pri filebtn">📷 選照片（可一次選很多張）<input id="vFiles" type="file" accept="image/*" multiple class="vh"></label>
+      <div id="vThumbs" class="vthumbs"></div>
+      <div class="mut">用 ◀ ▶ 調順序，✕ 拿掉。</div>
+    </div>
+    <div class="card">
+      <h3>⚙️ 影片設定</h3>
+      <div class="row">
+        <div><label class="mut">每張幾秒</label>
+          <select id="vSec"><option value="2">2 秒</option><option value="3" selected>3 秒</option><option value="4">4 秒</option><option value="5">5 秒</option></select></div>
+        <div><label class="mut">轉場效果</label>
+          <select id="vFx"><option value="kb">慢慢放大＋淡入淡出</option><option value="fade">淡入淡出</option><option value="cut">直接切換</option></select></div>
+        <div><label class="mut">影片形狀</label>
+          <select id="vShape"><option value="land">橫的（電視、電腦）</option><option value="port">直的（手機、限動）</option><option value="square">正方形</option></select></div>
+      </div>
+      <label class="mut">開頭標題（可換行）</label>
+      <textarea id="vTitle" rows="2" placeholder="例如：沖繩四日遊 2027"></textarea>
+      <label class="mut">結尾文字（選填）</label>
+      <input id="vEnd" placeholder="例如：下次見，沖繩！">
+      <label class="pri soft filebtn">🎵 加背景音樂（選填，用你自己的音檔）<input id="vMusic" type="file" accept="audio/*" class="vh"></label>
+      <div class="row"><span id="vMusicName" class="mut"></span><button class="del" id="vClearMusic" style="flex:0">不要音樂</button></div>
+    </div>
+    <div class="card">
+      <canvas id="vCanvas" class="vcanvas"></canvas>
+      <div class="bar"><div id="vProg" style="width:0"></div></div>
+      <div class="row">
+        <button class="pri soft" id="vPlay">▶ 預覽</button>
+        <button class="pri" id="vMake">🎬 製作影片</button>
+      </div>
+      <div id="vStatus" class="mut"></div>
+      <div class="mut">製作時間跟影片一樣長，過程中畫面要保持亮著。</div>
+    </div>
+    <div class="card" id="vOut" hidden>
+      <h3>✅ 做好的影片</h3>
+      <video id="vVideo" controls playsinline class="vcanvas"></video>
+      <a class="pri filebtn" id="vDownload">⬇️ 下載影片</a>
+      <button class="pri" id="vShare" hidden>📤 分享／存到照片</button>
+      <div class="mut">iPad：按「分享／存到照片」再選「儲存影片」，就會在照片 App 裡。用「下載」的話會在「檔案」App 的下載項目。</div>
+    </div>
+  </section>
+  <!-- 匯率 -->
+  <section id="fx">
+    <div class="card">
+      <h3>💱 匯率換算</h3>
+      <label>外幣金額</label>
+      <input id="fxAmt" type="number" inputmode="decimal" placeholder="例如：1000" value="1000">
+      <label>幣別</label>
+      <select id="fxCur">
+        <option value="JPY">日圓 JPY</option><option value="USD">美元 USD</option>
+        <option value="EUR">歐元 EUR</option><option value="KRW">韓元 KRW</option>
+        <option value="THB">泰銖 THB</option><option value="HKD">港幣 HKD</option>
+        <option value="CNY">人民幣 CNY</option><option value="GBP">英鎊 GBP</option>
+        <option value="SGD">新加坡幣 SGD</option><option value="VND">越南盾 VND</option>
+        <option value="AUD">澳幣 AUD</option><option value="MYR">馬幣 MYR</option>
+      </select>
+      <button class="pri" id="fxSwap">⇄ 換方向（台幣 ↔ 外幣）</button>
+      <div id="fxOut">—</div>
+      <div id="fxRate" class="mut"></div>
+      <label>自己輸入匯率（選填，例如換匯單上的數字：1 外幣 = ? 台幣）</label>
+      <input id="fxManual" type="number" inputmode="decimal" placeholder="留空就用網路上的參考匯率">
+      <button class="pri" id="fxRefresh">更新匯率</button>
+      <div class="mut">網路匯率是參考值，實際換匯以銀行或換匯所為準。</div>
+    </div>
+  </section>
+</main>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const KEY = 'travel-plan';
+  const DEFAULT_PACK = ['護照/身分證', '手機充電器', '錢包', '換洗衣物', '牙刷牙膏', '常用藥品', '雨傘'];
+
+  let data = JSON.parse(localStorage.getItem(KEY) || 'null') || {
+    name: '', start: '', days: 3, budget: 0, plans: [], costs: [],
+    pack: DEFAULT_PACK.map(t => ({ text: t, done: false }))
+  };
+  const save = () => localStorage.setItem(KEY, JSON.stringify(data));
+  const money = n => Number(n || 0).toLocaleString();
+
+  // 第幾天對應的日期
+  function dayLabel(d) {
+    let label = '第 ' + d + ' 天';
+    if (data.start) {
+      const dt = new Date(data.start);
+      dt.setDate(dt.getDate() + d - 1);
+      label += '（' + (dt.getMonth() + 1) + '/' + dt.getDate() + '）';
+    }
+    return label;
+  }
+
+  // 頁籤切換
+  document.querySelectorAll('.tabs button').forEach(b => {
+    b.onclick = () => {
+      document.querySelectorAll('.tabs button, section').forEach(x => x.classList.remove('on'));
+      b.classList.add('on');
+      $(b.dataset.tab).classList.add('on');
+    };
+  });
+
+  // 旅行基本資料
+  $('tripName').value = data.name;
+  $('startDate').value = data.start;
+  $('days').value = data.days;
+  $('tripName').oninput = () => { data.name = $('tripName').value; save(); };
+  $('startDate').onchange = () => { data.start = $('startDate').value; save(); renderPlan(); };
+  $('days').onchange = () => { data.days = Math.max(1, Math.min(30, +$('days').value || 1)); save(); renderPlan(); };
+
+  // ---- 行程 ----
+  function renderPlan() {
+    const sel = $('pDay');
+    const keep = sel.value;
+    sel.innerHTML = '';
+    for (let d = 1; d <= data.days; d++) {
+      const o = document.createElement('option');
+      o.value = d; o.textContent = dayLabel(d);
+      sel.appendChild(o);
+    }
+    if (keep && keep <= data.days) sel.value = keep;
+
+    const box = $('planList');
+    box.innerHTML = '';
+    for (let d = 1; d <= data.days; d++) {
+      const items = data.plans.filter(p => p.day === d).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+      const card = document.createElement('div');
+      card.className = 'card';
+      const h = document.createElement('h3');
+      h.textContent = ['🌸','🌈','🍡','⛩️','🍦','🌻','🐳'][(d-1)%7] + ' ' + dayLabel(d);
+      card.appendChild(h);
+      if (!items.length) {
+        const p = document.createElement('div');
+        p.className = 'mut'; p.textContent = '還沒有安排';
+        card.appendChild(p);
+      }
+      items.forEach(it => {
+        const row = document.createElement('div');
+        row.className = 'item';
+        const t = document.createElement('div');
+        const main = document.createElement('div');
+        main.className = 'place';
+        main.textContent = (it.time ? it.time + '　' : '') + it.place;
+        t.appendChild(main);
+        if (it.note) { const n = document.createElement('div'); n.className = 'mut'; n.textContent = it.note; t.appendChild(n); }
+        const x = document.createElement('button');
+        x.className = 'del'; x.textContent = '✕';
+        x.onclick = () => { data.plans = data.plans.filter(p => p !== it); save(); renderPlan(); };
+        const ed = document.createElement('button');
+        ed.className = 'edit'; ed.textContent = '✏️'; ed.title = '修改';
+        ed.onclick = () => startEdit(it);
+        const acts = document.createElement('div'); acts.className = 'acts';
+        acts.appendChild(ed); acts.appendChild(x);
+        row.appendChild(t); row.appendChild(acts);
+        card.appendChild(row);
+      });
+      box.appendChild(card);
+    }
+  }
+  let editing = null;
+  function startEdit(it) {
+    editing = it;
+    $('pDay').value = it.day; $('pTime').value = it.time || ''; $('pPlace').value = it.place; $('pNote').value = it.note || '';
+    $('pFormTitle').textContent = '✏️ 修改行程';
+    $('addPlan').textContent = '儲存修改'; $('cancelEdit').hidden = false;
+    $('pFormTitle').scrollIntoView({ behavior: 'smooth' });
+  }
+  function endEdit() {
+    editing = null;
+    $('pPlace').value = ''; $('pNote').value = ''; $('pTime').value = '';
+    $('pFormTitle').textContent = '📍 新增行程';
+    $('addPlan').textContent = '加入行程'; $('cancelEdit').hidden = true;
+  }
+  $('cancelEdit').onclick = endEdit;
+  $('addPlan').onclick = () => {
+    const place = $('pPlace').value.trim();
+    if (!place) { alert('請填地點或活動'); return; }
+    const v = { day: +$('pDay').value, time: $('pTime').value, place, note: $('pNote').value.trim() };
+    if (editing && data.plans.includes(editing)) Object.assign(editing, v);
+    else data.plans.push(v);
+    save(); endEdit(); renderPlan();
+  };
+
+  // ---- 預算 ----
+  $('budget').value = data.budget || '';
+  $('budget').oninput = () => { data.budget = +$('budget').value || 0; save(); renderMoney(); };
+  function renderMoney() {
+    const spent = data.costs.reduce((s, c) => s + c.amt, 0);
+    $('spent').textContent = money(spent);
+    $('left').textContent = money(data.budget - spent);
+    const pct = data.budget ? Math.min(100, spent / data.budget * 100) : 0;
+    $('totalBar').style.width = pct + '%';
+    $('totalBarWrap').parentElement.classList.toggle('over', data.budget > 0 && spent > data.budget);
+
+    // 各類別長條
+    const cats = {};
+    data.costs.forEach(c => cats[c.cat] = (cats[c.cat] || 0) + c.amt);
+    const maxCat = Math.max(1, ...Object.values(cats));
+    const bars = $('catBars');
+    bars.innerHTML = '';
+    if (!data.costs.length) bars.innerHTML = '<div class="mut">還沒有花費</div>';
+    Object.entries(cats).sort((a, b) => b[1] - a[1]).forEach(([cat, amt]) => {
+      const w = document.createElement('div');
+      w.style.marginBottom = '8px';
+      const label = document.createElement('div');
+      label.textContent = cat + '　' + money(amt) + ' 元（' + Math.round(amt / (spent || 1) * 100) + '%）';
+      const bar = document.createElement('div'); bar.className = 'bar';
+      const fill = document.createElement('div'); fill.style.width = (amt / maxCat * 100) + '%';
+      bar.appendChild(fill); w.appendChild(label); w.appendChild(bar);
+      bars.appendChild(w);
+    });
+
+    // 明細
+    const list = $('moneyList');
+    list.innerHTML = '';
+    data.costs.slice().reverse().forEach(c => {
+      const row = document.createElement('div'); row.className = 'item';
+      const t = document.createElement('span');
+      t.textContent = c.cat + '｜' + (c.note || '') + '　' + money(c.amt) + ' 元';
+      const x = document.createElement('button'); x.className = 'del'; x.textContent = '✕';
+      x.onclick = () => { data.costs = data.costs.filter(y => y !== c); save(); renderMoney(); };
+      row.appendChild(t); row.appendChild(x); list.appendChild(row);
+    });
+  }
+  $('addMoney').onclick = () => {
+    const amt = +$('mAmt').value;
+    if (!amt || amt <= 0) { alert('請填金額'); return; }
+    data.costs.push({ cat: $('mCat').value, amt, note: $('mNote').value.trim() });
+    save();
+    $('mAmt').value = ''; $('mNote').value = '';
+    renderMoney();
+  };
+
+  // ---- 打包 ----
+  function renderPack() {
+    const box = $('packList');
+    box.innerHTML = '';
+    data.pack.forEach(p => {
+      const row = document.createElement('label');
+      row.className = 'item' + (p.done ? ' done' : '');
+      const left = document.createElement('div');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.checked = p.done; cb.style.width = 'auto'; cb.style.marginRight = '8px';
+      cb.onchange = () => { p.done = cb.checked; save(); renderPack(); };
+      const s = document.createElement('span'); s.textContent = p.text;
+      left.appendChild(cb); left.appendChild(s);
+      const x = document.createElement('button'); x.className = 'del'; x.textContent = '✕';
+      x.onclick = e => { e.preventDefault(); data.pack = data.pack.filter(y => y !== p); save(); renderPack(); };
+      row.appendChild(left); row.appendChild(x); box.appendChild(row);
+    });
+    const done = data.pack.filter(p => p.done).length;
+    $('packCount').textContent = '（已打包 ' + done + ' / ' + data.pack.length + '）';
+  }
+  $('addPack').onclick = () => {
+    const t = $('packItem').value.trim();
+    if (!t) return;
+    data.pack.push({ text: t, done: false });
+    save(); $('packItem').value = ''; renderPack();
+  };
+
+  // ---- PDF 匯入 ----
+  const CN = { 一:1, 二:2, 三:3, 四:4, 五:5, 六:6, 七:7, 八:8, 九:9, 十:10 };
+  const cnNum = t => /^\d+$/.test(t) ? +t : (t.length === 1 ? CN[t] : t[0] === '十' ? 10 + (CN[t[1]] || 0) : CN[t[0]] * 10 + (CN[t[2]] || 0));
+  let pdfItems = [];
+
+  function loadPdfJs() {
+    if (window.pdfjsLib) return Promise.resolve();
+    return new Promise((ok, fail) => {
+      const sc = document.createElement('script');
+      sc.src = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';
+      sc.onload = () => {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+        ok();
+      };
+      sc.onerror = () => fail(new Error('讀不到 PDF 工具，請確認有網路'));
+      document.head.appendChild(sc);
+    });
+  }
+
+  // 把每一頁的文字依高度排成一行一行
+  async function pdfLines(file) {
+    const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+    const lines = [];
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const content = await (await pdf.getPage(i)).getTextContent();
+      const rows = {};
+      content.items.forEach(it => {
+        const y = Math.round(it.transform[5] / 3);
+        (rows[y] = rows[y] || []).push(it);
+      });
+      Object.keys(rows).sort((a, b) => b - a).forEach(y => {
+        const t = rows[y].sort((a, b) => a.transform[4] - b.transform[4]).map(x => x.str).join(' ').replace(/\s+/g, ' ').trim();
+        if (t) lines.push(t);
+      });
+    }
+    return lines;
+  }
+
+  function parseLines(lines) {
+    const out = [];
+    let day = 1, sawDay = false;
+    const dayRe = /(第\s*([一二三四五六七八九十\d]{1,3})\s*[天日])|\b(?:Day|DAY|D)\s*0?(\d{1,2})\b/;
+    const timeRe = /(\d{1,2})\s*[:：]\s*(\d{2})/;
+    lines.forEach(line => {
+      const d = line.match(dayRe);
+      if (d) {
+        const n = d[2] ? cnNum(d[2]) : +d[3];
+        if (n >= 1 && n <= 30) { day = n; sawDay = true; }
+      }
+      const t = line.match(timeRe);
+      let rest = line.replace(dayRe, '').replace(timeRe, '').replace(/^[\s\-–~～|｜:：、.]+/, '').trim();
+      if (t && rest) {
+        const hh = String(Math.min(23, +t[1])).padStart(2, '0');
+        out.push({ day, time: hh + ':' + t[2], place: rest.slice(0, 60), note: '從 PDF 匯入', pick: true });
+      } else if (d && rest && rest.length <= 40) {
+        out.push({ day, time: '', place: rest, note: '從 PDF 匯入（當天主題）', pick: false });
+      }
+    });
+    return { out, sawDay };
+  }
+
+  function renderPdfPreview() {
+    const box = $('pdfPreview');
+    box.innerHTML = '';
+    pdfItems.forEach(it => {
+      const row = document.createElement('label');
+      row.className = 'item';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.checked = it.pick; cb.style.width = 'auto'; cb.style.marginRight = '8px';
+      cb.onchange = () => it.pick = cb.checked;
+      const t = document.createElement('span');
+      t.textContent = '第 ' + it.day + ' 天　' + (it.time ? it.time + '　' : '') + it.place;
+      row.appendChild(cb); row.appendChild(t);
+      box.appendChild(row);
+    });
+    $('pdfAdd').hidden = !pdfItems.length;
+  }
+
+  $('pdfFile').onchange = async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    $('pdfStatus').textContent = '讀取中…';
+    pdfItems = []; renderPdfPreview();
+    try {
+      await loadPdfJs();
+      const lines = await pdfLines(file);
+      if (!lines.length) { $('pdfStatus').textContent = '這份 PDF 讀不到文字，可能是掃描成圖片的。'; return; }
+      const { out, sawDay } = parseLines(lines);
+      pdfItems = out;
+      $('pdfStatus').textContent = out.length
+        ? '找到 ' + out.length + ' 筆，請確認後勾選。' + (sawDay ? '' : '（沒看到「第幾天」，先全部放在第 1 天）')
+        : '沒找到有時間的行程，可能格式不同，請手動輸入。';
+      renderPdfPreview();
+    } catch (err) {
+      $('pdfStatus').textContent = '讀取失敗：' + err.message;
+    }
+  };
+
+  $('pdfAdd').onclick = () => {
+    const picked = pdfItems.filter(i => i.pick);
+    if (!picked.length) { alert('請至少勾一筆'); return; }
+    const maxDay = Math.max(...picked.map(i => i.day));
+    if (maxDay > data.days) { data.days = maxDay; $('days').value = maxDay; }
+    picked.forEach(i => data.plans.push({ day: i.day, time: i.time, place: i.place, note: i.note }));
+    save();
+    pdfItems = []; renderPdfPreview();
+    $('pdfFile').value = '';
+    $('pdfStatus').textContent = '已加入 ' + picked.length + ' 筆行程。';
+    renderPlan();
+  };
+
+  // ---- 日記 ----
+  data.diary = data.diary || [];
+  let diaryPhoto = '';
+  function renderDiaryDays() {
+    const sel = $('dDay'); const keep = sel.value;
+    sel.innerHTML = '';
+    for (let d = 1; d <= data.days; d++) {
+      const o = document.createElement('option');
+      o.value = d; o.textContent = dayLabel(d); sel.appendChild(o);
+    }
+    if (keep && keep <= data.days) sel.value = keep;
+  }
+  $('dPhoto').onchange = e => {
+    const file = e.target.files[0];
+    if (!file) { diaryPhoto = ''; $('dPreview').hidden = true; return; }
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, 700 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = img.width * scale; c.height = img.height * scale;
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      diaryPhoto = c.toDataURL('image/jpeg', 0.7);
+      $('dPreview').src = diaryPhoto; $('dPreview').hidden = false;
+      URL.revokeObjectURL(img.src);
+    };
+    img.src = URL.createObjectURL(file);
+  };
+  function renderDiary() {
+    renderDiaryDays();
+    const box = $('diaryList'); box.innerHTML = '';
+    if (!data.diary.length) {
+      const c = document.createElement('div'); c.className = 'card mut'; c.textContent = '還沒有日記，寫下第一篇吧！';
+      box.appendChild(c); return;
+    }
+    data.diary.slice().sort((a, b) => a.day - b.day || a.time - b.time).forEach(e => {
+      const c = document.createElement('div'); c.className = 'card';
+      const h = document.createElement('h3'); h.textContent = dayLabel(e.day) + '　' + e.mood.split(' ')[0] + ' ' + e.weather.split(' ')[0];
+      c.appendChild(h);
+      if (e.title) { const t = document.createElement('div'); t.style.fontWeight = 'bold'; t.textContent = e.title; c.appendChild(t); }
+      if (e.photo) { const im = document.createElement('img'); im.className = 'dimg'; im.src = e.photo; im.alt = '日記照片'; c.appendChild(im); }
+      const p = document.createElement('div'); p.className = 'diary-text'; p.textContent = e.text; c.appendChild(p);
+      const x = document.createElement('button'); x.className = 'del'; x.textContent = '刪除這篇';
+      x.style.fontSize = '14px'; x.style.marginTop = '8px';
+      x.onclick = () => { if (confirm('確定刪除這篇日記？')) { data.diary = data.diary.filter(y => y !== e); save(); renderDiary(); } };
+      c.appendChild(x);
+      box.appendChild(c);
+    });
+  }
+  $('addDiary').onclick = () => {
+    const text = $('dText').value.trim();
+    if (!text && !diaryPhoto) { alert('寫點內容或放一張照片吧'); return; }
+    data.diary.push({ day: +$('dDay').value, mood: $('dMood').value, weather: $('dWeather').value,
+      title: $('dTitle').value.trim(), text, photo: diaryPhoto, time: Date.now() });
+    try { save(); }
+    catch (err) { data.diary.pop(); alert('儲存空間不足，請刪掉一些有照片的日記再試'); return; }
+    $('dTitle').value = ''; $('dText').value = ''; $('dPhoto').value = ''; diaryPhoto = ''; $('dPreview').hidden = true;
+    renderDiary();
+  };
+  const _renderPlan = renderPlan;
+  renderPlan = function () { _renderPlan(); renderDiaryDays(); };
+
+  // ---- 天氣地圖 ----
+  const WX = c => c === 0 ? ['☀️','晴'] : c <= 2 ? ['🌤️','晴時多雲'] : c === 3 ? ['☁️','陰'] : c <= 48 ? ['🌫️','霧']
+    : c <= 57 ? ['🌦️','毛毛雨'] : c <= 67 ? ['🌧️','雨'] : c <= 77 ? ['❄️','雪'] : c <= 82 ? ['🌧️','陣雨'] : c <= 86 ? ['🌨️','陣雪'] : ['⛈️','雷雨'];
+  let map, cityMarker, pinLayer;
+  function loadLeaflet() {
+    if (window.L) return Promise.resolve();
+    return new Promise((ok, fail) => {
+      const sc = document.createElement('script');
+      sc.src = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';
+      sc.onload = ok; sc.onerror = () => fail(new Error('地圖載入失敗，請確認有網路'));
+      document.head.appendChild(sc);
+    });
+  }
+  async function showMap(lat, lon, label) {
+    await loadLeaflet();
+    if (!map) {
+      map = L.map('gMap').setView([lat, lon], 12);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+      pinLayer = L.layerGroup().addTo(map);
+    } else map.setView([lat, lon], 12);
+    if (cityMarker) cityMarker.remove();
+    cityMarker = L.marker([lat, lon]).addTo(map).bindPopup(label);
+    setTimeout(() => map.invalidateSize(), 100);
+  }
+  async function searchCity() {
+    const q = $('gCity').value.trim();
+    if (!q) { alert('請輸入城市名稱'); return; }
+    $('gStatus').textContent = '查詢中…';
+    try {
+      const g = await (await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=zh&name=' + encodeURIComponent(q))).json();
+      if (!g.results || !g.results.length) { $('gStatus').textContent = '找不到這個城市，試試英文名稱。'; return; }
+      const c = g.results[0];
+      data.geo = { city: q, lat: c.latitude, lon: c.longitude, label: c.name + (c.country ? '，' + c.country : '') };
+      save();
+      $('gStatus').textContent = '目的地：' + data.geo.label;
+      await Promise.all([showWeather(c.latitude, c.longitude), showMap(c.latitude, c.longitude, data.geo.label)]);
+    } catch (e) { $('gStatus').textContent = '查詢失敗：' + e.message; }
+  }
+  async function showWeather(lat, lon) {
+    const box = $('gWeather');
+    box.textContent = '讀取天氣中…';
+    const w = await (await fetch('https://api.open-meteo.com/v1/forecast?daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&latitude=' + lat + '&longitude=' + lon)).json();
+    const d = w.daily; box.innerHTML = ''; box.className = 'wx';
+    d.time.forEach((t, i) => {
+      const [icon, name] = WX(d.weather_code[i]);
+      const dt = new Date(t);
+      const div = document.createElement('div');
+      div.innerHTML = '<span class="mut"></span><b></b><span></span><br><span class="mut"></span>';
+      const sp = div.querySelectorAll('span');
+      sp[0].textContent = (dt.getMonth() + 1) + '/' + dt.getDate();
+      div.querySelector('b').textContent = icon;
+      sp[1].textContent = Math.round(d.temperature_2m_min[i]) + '–' + Math.round(d.temperature_2m_max[i]) + '°C';
+      sp[2].textContent = name + (d.precipitation_probability_max[i] != null ? ' ☂' + d.precipitation_probability_max[i] + '%' : '');
+      box.appendChild(div);
+    });
+  }
+  $('gSearch').onclick = searchCity;
+
+  // 指定日期：16 天內用預報，更遠的用去年同一天當參考
+  function outfit(min, max, rain) {
+    const tips = [];
+    if (max >= 30) tips.push('短袖、短褲或薄洋裝，記得防曬帽和水');
+    else if (max >= 24) tips.push('短袖加一件薄外套，早晚可能涼');
+    else if (max >= 18) tips.push('長袖上衣加薄外套或針織衫');
+    else if (max >= 10) tips.push('毛衣加防風外套，穿長褲');
+    else tips.push('厚外套或羽絨衣、圍巾、手套，洋蔥式穿法');
+    if (max - min >= 8) tips.push('日夜溫差大，多帶一件方便穿脫的外套');
+    if (rain >= 50) tips.push('下雨機會高，帶傘、穿防水的鞋');
+    else if (rain >= 30) tips.push('可能有雨，包包放一把折傘');
+    return tips;
+  }
+  $('gDayBtn').onclick = async () => {
+    const day = $('gDate').value;
+    const out = $('gDayResult');
+    if (!data.geo) { alert('請先在上面查目的地'); return; }
+    if (!day) { alert('請選日期'); return; }
+    out.textContent = '查詢中…';
+    const { lat, lon } = data.geo;
+    const diff = Math.round((new Date(day) - new Date(new Date().toDateString())) / 86400000);
+    try {
+      let src, d;
+      if (diff >= 0 && diff <= 15) {
+        const w = await (await fetch('https://api.open-meteo.com/v1/forecast?daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=16&latitude=' + lat + '&longitude=' + lon)).json();
+        const i = w.daily.time.indexOf(day);
+        if (i < 0) throw new Error('沒有這天的預報');
+        d = { code: w.daily.weather_code[i], min: w.daily.temperature_2m_min[i], max: w.daily.temperature_2m_max[i], rain: w.daily.precipitation_probability_max[i] ?? 0 };
+        src = '天氣預報（越接近出發日越準）';
+      } else {
+        const y = new Date(day); y.setFullYear(y.getFullYear() - 1);
+        while (y > new Date()) y.setFullYear(y.getFullYear() - 1);
+        const ref = y.toISOString().slice(0, 10);
+        const w = await (await fetch('https://archive-api.open-meteo.com/v1/archive?daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=auto&start_date=' + ref + '&end_date=' + ref + '&latitude=' + lat + '&longitude=' + lon)).json();
+        const r = w.daily.precipitation_sum[0] || 0;
+        d = { code: w.daily.weather_code[0], min: w.daily.temperature_2m_min[0], max: w.daily.temperature_2m_max[0], rain: r >= 5 ? 60 : r >= 1 ? 35 : 10 };
+        src = '這天還太遠，用 ' + ref + ' 的實際天氣當參考，不是預報';
+      }
+      const [icon, name] = WX(d.code);
+      out.innerHTML = '';
+      const h = document.createElement('div'); h.className = 'big'; h.style.marginTop = '8px';
+      h.textContent = icon + ' ' + name + '　' + Math.round(d.min) + '–' + Math.round(d.max) + '°C';
+      const r = document.createElement('div'); r.textContent = '下雨機會：約 ' + d.rain + '%';
+      const t = document.createElement('div'); t.style.marginTop = '8px'; t.style.fontWeight = 'bold'; t.textContent = '👗 穿搭建議';
+      const ul = document.createElement('ul');
+      outfit(d.min, d.max, d.rain).forEach(x => { const li = document.createElement('li'); li.textContent = x; ul.appendChild(li); });
+      const n = document.createElement('div'); n.className = 'mut'; n.textContent = '資料來源：' + src;
+      out.append(h, r, t, ul, n);
+    } catch (e) { out.textContent = '查詢失敗：' + e.message; }
+  };
+  if (data.start) $('gDate').value = data.start;
+  $('gPins').onclick = async () => {
+    if (!data.plans.length) { alert('行程裡還沒有地點'); return; }
+    if (!map) { alert('請先查目的地'); return; }
+    pinLayer.clearLayers();
+    const COLORS = ['#c0607a', '#5f86b0', '#6f9e7c', '#c08a4a', '#8a6fb0', '#4a9aa0', '#b06f5f'];
+    const items = data.plans.slice().sort((a, b) => a.day - b.day || (a.time || '').localeCompare(b.time || '')).slice(0, 30);
+    data.geoCache = data.geoCache || {};
+    const pts = [], byDay = {};
+    let missing = 0;
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      $('gStatus').textContent = '標記中 ' + (i + 1) + ' / ' + items.length + '…';
+      let ll = data.geoCache[it.place];
+      if (!ll) {
+        try {
+          const r = await (await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(it.place + ' ' + (data.geo ? data.geo.city : '')))).json();
+          if (r[0]) { ll = [+r[0].lat, +r[0].lon]; data.geoCache[it.place] = ll; save(); }
+        } catch (e) {}
+        await new Promise(ok => setTimeout(ok, 1100)); // 免費地圖服務每秒只能查一次
+      }
+      if (!ll) { missing++; continue; }
+      pts.push(ll);
+      (byDay[it.day] = byDay[it.day] || []).push(ll);
+      const color = COLORS[(it.day - 1) % COLORS.length];
+      const n = byDay[it.day].length;
+      L.marker(ll, { icon: L.divIcon({ className: '', iconSize: [28, 28], iconAnchor: [14, 14],
+        html: '<div style="width:28px;height:28px;border-radius:50%;background:' + color + ';color:#fff;font-weight:bold;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 4px rgba(0,0,0,.3)">' + n + '</div>' }) })
+        .addTo(pinLayer).bindPopup(dayLabel(it.day) + ' 第 ' + n + ' 站<br>' + (it.time ? it.time + ' ' : '') + it.place.replace(/[<>&]/g, ''));
+    }
+    Object.entries(byDay).forEach(([d, arr]) => {
+      if (arr.length > 1) L.polyline(arr, { color: COLORS[(d - 1) % COLORS.length], weight: 3, dashArray: '6 6' }).addTo(pinLayer);
+    });
+    if (pts.length) map.fitBounds(pts, { padding: [30, 30] });
+    $('gLegend').innerHTML = '';
+    Object.keys(byDay).forEach(d => {
+      const sp = document.createElement('span');
+      sp.style.cssText = 'display:inline-block;margin:4px 8px 0 0;';
+      sp.innerHTML = '<span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:' + COLORS[(d - 1) % COLORS.length] + '"></span> ';
+      sp.appendChild(document.createTextNode(dayLabel(+d)));
+      $('gLegend').appendChild(sp);
+    });
+    $('gStatus').textContent = '標好 ' + pts.length + ' 站' + (missing ? '，有 ' + missing + ' 個找不到' : '') + '。數字是當天的順序。';
+  };
+  if (data.geo) {
+    $('gCity').value = data.geo.city;
+    $('gStatus').textContent = '目的地：' + data.geo.label;
+    document.querySelector('[data-tab=geo]').addEventListener('click', () => {
+      if (!map) { showMap(data.geo.lat, data.geo.lon, data.geo.label); showWeather(data.geo.lat, data.geo.lon).catch(() => {}); }
+      else setTimeout(() => map.invalidateSize(), 100);
+    });
+  } else {
+    document.querySelector('[data-tab=geo]').addEventListener('click', () => { if (map) setTimeout(() => map.invalidateSize(), 100); });
+  }
+
+
+  // ---- 行程產生器（內建景點資料庫）----
+  // 每個地點：抵達日、中間幾天（依序使用）、回程日。每筆：[時間, 地點, 說明（交通／提醒）]
+  const TRIP_DB = {
+    '沖繩': {
+      alias: ['沖縄', '那霸', '那覇', 'okinawa', 'naha'], city: '那霸', sky: 'oka', gf: 'OKA', hotel: '沖繩 那霸',
+      arrive: ['那霸市區', [
+        ['10:30', '那霸機場 取車', '租車公司多在機場外，搭接駁車約 10–15 分鐘；建議先在台灣預約租車'],
+        ['12:30', '國際通 午餐', '開車約 20 分鐘；停收費停車場'],
+        ['14:30', '首里城公園', '開車約 20 分鐘。正殿 2026/11/23 已重新開放；有料區域 12–3 月約 8:30–18:00，入場費以現場為準'],
+        ['17:30', '第一牧志公設市場、國際通 逛街晚餐', '一樓買海鮮可拿到二樓代煮；各店營業和休息日不同'],
+        ['20:00', '回那霸飯店', '']]],
+      days: [
+        ['北部一日（開車多）', [
+          ['08:30', '萬座毛', '那霸開車約 1 小時（走沖繩自動車道）；步道收費約 100 日圓'],
+          ['10:30', '沖繩美麗海水族館', '開車約 50 分鐘；淡季 8:30–18:30，17:30 停止入館；3/31 前沒有排定休館日'],
+          ['14:00', '備瀨福木林道', '從水族館開車約 5 分鐘，可租腳踏車'],
+          ['15:30', '古宇利島（古宇利大橋）', '開車約 25 分鐘；看海、吃蝦蝦飯'],
+          ['17:30', '開回那霸', '約 1 小時 30 分鐘，晚餐在那霸']]],
+        ['南部＋北谷', [
+          ['09:00', '齋場御嶽', '那霸開車約 50 分鐘；9:00–17:30。2026/11/2–2027/1/5 排水工程，只能走到入口，期間免費（日期以官網為準）'],
+          ['10:30', '知念岬公園', '就在齋場御嶽旁，看海景'],
+          ['12:00', '沖繩世界（玉泉洞）', '開車約 20 分鐘；9:00–17:30，16:00 停止入場；含鐘乳石洞和文化王國'],
+          ['15:30', '北谷 美國村', '開車約 1 小時；逛街、看夕陽、晚餐'],
+          ['20:00', '回那霸飯店', '開車約 40 分鐘']]],
+        ['中部海岸', [
+          ['09:00', '真榮田岬（青之洞窟）', '那霸開車約 1 小時；浮潛或潛水要先預約業者'],
+          ['12:00', '殘波岬', '開車約 30 分鐘；燈塔和斷崖'],
+          ['14:00', '座喜味城跡', '開車約 15 分鐘；世界遺產城跡'],
+          ['16:00', '永旺夢樂城沖繩來客夢 AEON Mall', '開車約 30 分鐘；購物、晚餐']]]],
+      leave: ['回程', [
+        ['09:00', '飯店退房', ''],
+        ['10:00', '沖繩 Outlet Mall ASHIBINAA', '那霸開車約 20 分鐘；10:00–20:00，全年無休'],
+        ['12:30', '瀨長島 Umikaji Terrace 午餐', '開車約 15 分鐘；10:00–21:00（各店不同）'],
+        ['14:30', '加滿油、還車', '還車前加滿油；再搭接駁車到機場'],
+        ['15:30', '那霸機場', '起飛前 2 小時到；時間請依你的航班調整']]]
+    },
+    '東京': {
+      alias: ['tokyo', '新宿', '淺草'], city: '東京', sky: 'tyoa', gf: 'Tokyo', hotel: '東京',
+      arrive: ['抵達＋新宿', [
+        ['13:00', '抵達成田或羽田機場', '成田搭 Skyliner／N\'EX，羽田搭京急或單軌電車進市區'],
+        ['15:30', '飯店放行李', ''],
+        ['17:00', '東京都廳 展望室', '免費看夜景'],
+        ['19:00', '新宿 回憶橫丁 晚餐', '']]],
+      days: [
+        ['淺草、晴空塔、上野', [
+          ['09:00', '淺草寺、仲見世通', '搭地鐵到淺草站'],
+          ['12:00', '東京晴空塔', '走路或搭地鐵 1 站；展望台建議先網路買票'],
+          ['16:00', '上野 阿美橫丁', '搭地鐵約 15 分鐘；逛街、晚餐']]],
+        ['原宿、澀谷', [
+          ['09:30', '明治神宮', 'JR 原宿站'],
+          ['11:30', '竹下通、表參道', '走路'],
+          ['15:00', '澀谷十字路口', '搭 JR 1 站'],
+          ['17:00', 'SHIBUYA SKY 看夕陽', '建議先網路買票']]],
+        ['築地、銀座、台場', [
+          ['09:00', '築地場外市場 早午餐', '地鐵築地站'],
+          ['11:30', '銀座', '走路約 15 分鐘'],
+          ['15:00', '台場', '搭百合海鷗號'],
+          ['18:00', '台場看彩虹大橋夜景', '']]],
+        ['鎌倉、江之島一日', [
+          ['09:00', '鎌倉 鶴岡八幡宮', '從東京搭 JR 約 1 小時'],
+          ['11:30', '鎌倉大佛（高德院）', '搭江之電'],
+          ['14:00', '江之島', '搭江之電'],
+          ['17:30', '回東京', '']]]],
+      leave: ['回程', [
+        ['09:00', '飯店退房', ''],
+        ['10:00', '東京車站 一番街 買伴手禮', ''],
+        ['13:00', '前往機場', '起飛前 2 小時到；時間請依你的航班調整']]]
+    },
+    '大阪': {
+      alias: ['osaka', '關西', '関西', '京都', '奈良'], city: '大阪', sky: 'osaa', gf: 'Osaka', hotel: '大阪 難波',
+      arrive: ['抵達＋難波', [
+        ['13:00', '抵達關西機場', '搭南海電鐵到難波約 40 分鐘，或 JR 關空快速'],
+        ['15:00', '飯店放行李', ''],
+        ['16:30', '心齋橋 逛街', ''],
+        ['18:30', '道頓堀 晚餐', '固力果看板、章魚燒']]],
+      days: [
+        ['大阪城、梅田', [
+          ['09:30', '大阪城公園、天守閣', '地鐵谷町四丁目或 JR 大阪城公園站'],
+          ['12:30', '黑門市場 午餐', '地鐵日本橋站'],
+          ['16:00', '梅田藍天大廈 空中庭園', '看夕陽夜景']]],
+        ['京都一日', [
+          ['08:30', '伏見稻荷大社', '大阪搭京阪電車約 1 小時；千本鳥居'],
+          ['12:00', '清水寺', '搭京阪＋公車或計程車'],
+          ['14:30', '二年坂、三年坂', '走路'],
+          ['17:00', '祇園 花見小路', '走路；晚上搭京阪回大阪']]],
+        ['環球影城一日', [
+          ['08:30', '日本環球影城 USJ', 'JR 環球城站；門票和快速通關建議先網路買']]],
+        ['奈良一日', [
+          ['09:30', '奈良公園 餵鹿', '大阪搭近鐵約 40 分鐘'],
+          ['11:00', '東大寺', '走路'],
+          ['14:00', '春日大社', '走路'],
+          ['17:00', '回大阪', '']]]],
+      leave: ['回程', [
+        ['09:00', '飯店退房', ''],
+        ['10:30', '臨空城 Rinku Premium Outlets', '南海或 JR 到臨空城站'],
+        ['14:00', '關西機場', '一站就到；起飛前 2 小時到，時間依你的航班調整']]]
+    },
+    '首爾': {
+      alias: ['seoul', '韓國', '明洞'], city: '首爾', sky: 'sela', gf: 'Seoul', hotel: '首爾 明洞',
+      arrive: ['抵達＋明洞', [
+        ['13:00', '抵達仁川機場', '搭 AREX 機場快線到首爾站約 1 小時'],
+        ['15:30', '飯店放行李', ''],
+        ['17:00', '南山首爾塔 看夜景', '可搭南山纜車'],
+        ['19:30', '明洞 逛街、吃路邊攤', '']]],
+      days: [
+        ['景福宮、北村', [
+          ['09:30', '景福宮', '地鐵景福宮站；可租韓服'],
+          ['12:00', '北村韓屋村', '走路約 15 分鐘'],
+          ['14:30', '仁寺洞、益善洞', '走路'],
+          ['17:30', '廣藏市場 晚餐', '搭地鐵；綠豆煎餅、生拌牛肉']]],
+        ['弘大、漢江', [
+          ['11:00', '延南洞 咖啡廳', '地鐵弘大入口站'],
+          ['14:00', '弘大 逛街', '走路'],
+          ['18:00', '汝矣島漢江公園', '搭地鐵；炸雞配夜景']]],
+        ['聖水洞、東大門、蠶室', [
+          ['10:30', '聖水洞', '地鐵聖水站；咖啡廳、快閃店'],
+          ['14:00', '樂天世界塔、樂天購物中心', '地鐵蠶室站'],
+          ['18:30', '東大門設計廣場 DDP 夜景', '搭地鐵']]]],
+      leave: ['回程', [
+        ['09:00', '飯店退房', ''],
+        ['10:00', '弘大或首爾站 最後採買', ''],
+        ['12:30', '搭 AREX 到仁川機場', '起飛前 2.5 小時到；時間依你的航班調整']]]
+    }
+  };
+
+  function findDest(text) {
+    const t = (text || '').trim().toLowerCase();
+    if (!t) return null;
+    for (const k in TRIP_DB) {
+      if (t.includes(k.toLowerCase()) || k.includes(t) || TRIP_DB[k].alias.some(a => t.includes(a.toLowerCase()))) return k;
+    }
+    return null;
+  }
+
+  function buildTrip(key, n) {
+    const db = TRIP_DB[key], out = [];
+    const push = (day, block) => block[1].forEach(([time, place, note]) => out.push({ day, time, place, note: note || '' }));
+    push(1, db.arrive);
+    for (let d = 2; d <= n - 1; d++) {
+      const b = db.days[d - 2];
+      if (b) push(d, b);
+      else out.push({ day: d, time: '10:00', place: '自由活動、購物', note: '這天還沒排，可以自己加地點' });
+    }
+    if (n >= 2) push(n, db.leave);
+    return out;
+  }
+
+  function applyTrip(key, n) {
+    if (!key) return;
+    n = Math.max(1, Math.min(30, n || 4));
+    const items = buildTrip(key, n);
+    if (data.plans.length) {
+      if (confirm('現在已有 ' + data.plans.length + ' 筆行程。要換成新排的行程嗎？\n按「確定」：舊的刪掉，換成新的\n按「取消」：再問你要不要加在後面')) {
+        data.plans = [];
+      } else if (!confirm('那要把新行程加在現有行程裡嗎？')) return;
+    }
+    data.days = Math.max(n, data.plans.length ? data.days : 0);
+    $('days').value = data.days;
+    if (!data.name) { data.name = key + ' ' + n + ' 日遊'; $('tripName').value = data.name; }
+    items.forEach(i => data.plans.push(i));
+    if (!$('gCity').value) $('gCity').value = TRIP_DB[key].city;
+    $('tDest').value = key;
+    save(); renderPlan();
+    $('tStatus').textContent = '排好了！共 ' + items.length + ' 站，在下面可以按 ✏️ 改、按 ✕ 刪。時間和交通是大概的。';
+    $('planList').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  $('tGo').onclick = () => {
+    const key = findDest($('tDest').value);
+    if (!key) {
+      alert('資料庫還沒有這個地點。目前有：' + Object.keys(TRIP_DB).join('、') + '。\n可以先選一個最接近的，再自己改；或用上面「新增行程」自己加。');
+      return;
+    }
+    applyTrip(key, +$('tDays').value);
+  };
+  $('tOkinawa').onclick = () => { $('tDest').value = '沖繩'; $('tDays').value = 4; applyTrip('沖繩', 4); };
+  $('tDays').value = data.days || 4;
+
+  // ---- 找機票和飯店（只打開搜尋網頁，不會訂購）----
+  function tripDates() {
+    if (!data.start) { alert('請先在最上面填「出發日期」'); return null; }
+    const s = new Date(data.start);
+    const e = new Date(data.start); e.setDate(e.getDate() + Math.max(1, data.days - 1));
+    const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    return { s: iso(s), e: iso(e) };
+  }
+  function destInfo() {
+    const text = $('tDest').value.trim() || $('gCity').value.trim();
+    if (!text) { alert('請先在「幫我排行程」填目的地'); return null; }
+    const key = findDest(text);
+    return key ? { name: key, ...TRIP_DB[key] } : { name: text, city: text, sky: '', gf: text, hotel: text };
+  }
+  const openUrl = u => window.open(u, '_blank', 'noopener');
+  $('fGoogle').onclick = () => {
+    const d = tripDates(), t = destInfo(); if (!d || !t) return;
+    openUrl('https://www.google.com/travel/flights?hl=zh-TW&curr=TWD&q=' + encodeURIComponent('Flights to ' + t.gf + ' from ' + $('fFrom').value + ' on ' + d.s + ' through ' + d.e));
+  };
+  $('fSky').onclick = () => {
+    const d = tripDates(), t = destInfo(); if (!d || !t) return;
+    if (!t.sky) { alert('Skyscanner 需要機場代碼，這個地點請改用 Google 機票'); return; }
+    const y = x => x.slice(2).replace(/-/g, '');
+    openUrl('https://www.skyscanner.com.tw/transport/flights/' + $('fFrom').value.toLowerCase() + '/' + t.sky + '/' + y(d.s) + '/' + y(d.e) + '/?adultsv2=' + ($('fPeople').value || 1));
+  };
+  $('fHotel').onclick = () => {
+    const d = tripDates(), t = destInfo(); if (!d || !t) return;
+    openUrl('https://www.booking.com/searchresults.zh-tw.html?ss=' + encodeURIComponent(t.hotel) + '&checkin=' + d.s + '&checkout=' + d.e + '&group_adults=' + ($('fPeople').value || 2) + '&no_rooms=1&selected_currency=TWD');
+  };
+  $('fGHotel').onclick = () => {
+    const d = tripDates(), t = destInfo(); if (!d || !t) return;
+    openUrl('https://www.google.com/travel/search?hl=zh-TW&q=' + encodeURIComponent(t.hotel + ' 飯店 ' + d.s + ' 到 ' + d.e));
+  };
+
+  renderPlan(); renderMoney(); renderPack(); renderDiary();
+  // ---- 匯率 ----
+  (function () {
+    const FXK = 'travel-fx';
+    let fx = JSON.parse(localStorage.getItem(FXK) || 'null') || { rates: null, time: '', cur: 'JPY', toTwd: true };
+    const el = id => document.getElementById(id);
+    el('fxCur').value = fx.cur;
+    function calc() {
+      const cur = el('fxCur').value, amt = Number(el('fxAmt').value || 0);
+      const manual = Number(el('fxManual').value || 0);
+      let rate = manual > 0 ? manual : (fx.rates && fx.rates[cur] ? 1 / fx.rates[cur] : 0); // 1 外幣 = rate 台幣
+      fx.cur = cur; localStorage.setItem(FXK, JSON.stringify(fx));
+      if (!rate) { el('fxOut').textContent = '—'; el('fxRate').textContent = '還沒有匯率，請按「更新匯率」或自己輸入。'; return; }
+      const out = fx.toTwd ? amt * rate : amt / rate;
+      const fmt = n => n.toLocaleString(undefined, { maximumFractionDigits: 2 });
+      el('fxOut').textContent = fx.toTwd ? fmt(amt) + ' ' + cur + ' ≈ ' + fmt(out) + ' 台幣' : fmt(amt) + ' 台幣 ≈ ' + fmt(out) + ' ' + cur;
+      el('fxRate').textContent = '1 ' + cur + ' = ' + rate.toLocaleString(undefined, { maximumFractionDigits: 4 }) + ' 台幣' + (manual > 0 ? '（自己輸入）' : (fx.time ? '（參考匯率，更新於 ' + fx.time + '）' : ''));
+      el('fxAmt').placeholder = fx.toTwd ? '外幣金額' : '台幣金額';
+    }
+    async function load() {
+      el('fxRate').textContent = '更新中…';
+      try {
+        const r = await fetch('https://open.er-api.com/v6/latest/TWD');
+        const j = await r.json();
+        if (j.result !== 'success') throw 0;
+        fx.rates = j.rates; fx.time = new Date().toLocaleString();
+        localStorage.setItem(FXK, JSON.stringify(fx));
+      } catch (e) { el('fxRate').textContent = '抓不到網路匯率，可以自己輸入匯率。'; }
+      calc();
+    }
+    ['fxAmt', 'fxCur', 'fxManual'].forEach(id => el(id).addEventListener('input', calc));
+    el('fxSwap').onclick = () => { fx.toTwd = !fx.toTwd; calc(); };
+    el('fxRefresh').onclick = load;
+    if (!fx.rates) load(); else calc();
+  })();
+
+  // ---- 照片做成影片（全部在這台裝置上處理，不會上傳）----
+  (function () {
+    const el = id => document.getElementById(id);
+    const cv = el('vCanvas'), ctx = cv.getContext && cv.getContext('2d');
+    let photos = [];          // { img: 縮小後的 canvas, url: 縮圖 }
+    let music = null;         // 使用者選的音檔 File
+    let playing = null;       // 目前播放／錄影的控制
+    const SIZES = { land: [1280, 720], port: [720, 1280], square: [960, 960] };
+
+    function setSize() {
+      const [w, h] = SIZES[el('vShape').value];
+      cv.width = w; cv.height = h;
+      drawFrame(0);
+    }
+
+    // 讀照片並縮小，避免平板記憶體不夠
+    function loadPhoto(file) {
+      return new Promise(ok => {
+        const img = new Image();
+        img.onload = () => {
+          const s = Math.min(1, 1600 / Math.max(img.width, img.height));
+          const c = document.createElement('canvas');
+          c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          URL.revokeObjectURL(img.src);
+          ok({ img: c, url: c.toDataURL('image/jpeg', 0.5) });
+        };
+        img.onerror = () => { URL.revokeObjectURL(img.src); ok(null); };
+        img.src = URL.createObjectURL(file);
+      });
+    }
+
+    el('vFiles').onchange = async e => {
+      const files = [...e.target.files];
+      if (!files.length) return;
+      el('vStatus').textContent = '讀取照片中…';
+      for (const f of files) { const p = await loadPhoto(f); if (p) photos.push(p); }
+      if (photos.length > 60) { photos = photos.slice(0, 60); alert('一次最多 60 張，後面的先不放'); }
+      e.target.value = '';
+      el('vStatus').textContent = '';
+      renderThumbs(); drawFrame(0);
+    };
+    el('vMusic').onchange = e => { music = e.target.files[0] || null; el('vMusicName').textContent = music ? '🎵 ' + music.name : ''; };
+    el('vClearMusic').onclick = () => { music = null; el('vMusic').value = ''; el('vMusicName').textContent = ''; };
+
+    function renderThumbs() {
+      const box = el('vThumbs'); box.innerHTML = '';
+      photos.forEach((p, i) => {
+        const d = document.createElement('div'); d.className = 'vthumb';
+        const im = document.createElement('img'); im.src = p.url; im.alt = '第 ' + (i + 1) + ' 張';
+        const n = document.createElement('span'); n.textContent = i + 1;
+        const bar = document.createElement('div');
+        const mk = (t, fn) => { const b = document.createElement('button'); b.textContent = t; b.onclick = fn; bar.appendChild(b); };
+        mk('◀', () => { if (i > 0) { [photos[i - 1], photos[i]] = [photos[i], photos[i - 1]]; renderThumbs(); } });
+        mk('✕', () => { photos.splice(i, 1); renderThumbs(); drawFrame(0); });
+        mk('▶', () => { if (i < photos.length - 1) { [photos[i + 1], photos[i]] = [photos[i], photos[i + 1]]; renderThumbs(); } });
+        d.append(im, n, bar); box.appendChild(d);
+      });
+      const sec = +el('vSec').value;
+      el('vCount').textContent = photos.length ? '（' + photos.length + ' 張，影片約 ' + Math.round(photos.length * sec) + ' 秒）' : '';
+    }
+    el('vSec').onchange = renderThumbs;
+
+    // 把照片鋪滿畫面（裁掉多的），Ken Burns 會慢慢放大、移動
+    function drawPhoto(p, alpha, prog, idx) {
+      const W = cv.width, H = cv.height, im = p.img;
+      const kb = el('vFx').value === 'kb';
+      const zoom = kb ? 1 + 0.12 * prog : 1;
+      const s = Math.max(W / im.width, H / im.height) * zoom;
+      const w = im.width * s, h = im.height * s;
+      const dir = idx % 2 ? 1 : -1;
+      const dx = kb ? dir * (w - W) * 0.5 * (prog - 0.5) : 0;
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(im, (W - w) / 2 + dx, (H - h) / 2, w, h);
+      ctx.globalAlpha = 1;
+    }
+    function drawText(text, alpha, big) {
+      if (!text) return;
+      const W = cv.width, H = cv.height;
+      const fs = Math.round(Math.min(W, H) * (big ? 0.085 : 0.055));
+      ctx.font = 'bold ' + fs + 'px "Noto Sans TC", "PingFang TC", sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const lines = text.split('\n').slice(0, 3);
+      const bh = fs * 1.5 * lines.length + fs * 0.8;
+      const y0 = big ? H / 2 - bh / 2 : H - bh - H * 0.06;
+      ctx.globalAlpha = alpha * 0.45; ctx.fillStyle = '#000';
+      ctx.fillRect(0, y0, W, bh);
+      ctx.globalAlpha = alpha; ctx.fillStyle = '#fff';
+      lines.forEach((l, i) => ctx.fillText(l, W / 2, y0 + fs * 0.4 + fs * 1.5 * (i + 0.5)));
+      ctx.globalAlpha = 1;
+    }
+
+    function totalTime() { return photos.length * +el('vSec').value; }
+
+    function drawFrame(t) {
+      if (!ctx) return;
+      const W = cv.width, H = cv.height;
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+      if (!photos.length) {
+        ctx.fillStyle = '#888'; ctx.font = Math.round(H * 0.05) + 'px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('選照片後會在這裡預覽', W / 2, H / 2); return;
+      }
+      const sec = +el('vSec').value, fx = el('vFx').value;
+      const T = fx === 'cut' ? 0 : Math.min(1, sec * 0.35);   // 轉場秒數
+      const total = totalTime();
+      const i = Math.min(photos.length - 1, Math.floor(t / sec));
+      const local = t - i * sec;
+      const prog = j => Math.max(0, Math.min(1, (t - j * sec + T) / (sec + T)));
+      drawPhoto(photos[i], 1, prog(i), i);
+      if (T && i + 1 < photos.length && local > sec - T) {
+        drawPhoto(photos[i + 1], (local - (sec - T)) / T, prog(i + 1), i + 1);
+      }
+      // 開頭標題、結尾文字
+      const title = el('vTitle').value.trim(), end = el('vEnd').value.trim();
+      if (title && t < sec) drawText(title, Math.min(1, t / 0.5, (sec - t) / 0.5 + 0.0001), true);
+      if (end && t > total - sec) drawText(end, Math.min(1, (t - (total - sec)) / 0.5), false);
+      // 結尾淡出成黑色
+      if (T && t > total - 0.6) { ctx.globalAlpha = Math.min(1, (t - (total - 0.6)) / 0.6); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+    }
+
+    function stop() { if (playing) playing.stop(); }
+
+    function run(onFrame, onEnd) {
+      const total = totalTime(), start = performance.now();
+      let raf, done = false;
+      const tick = () => {
+        if (done) return;
+        const t = (performance.now() - start) / 1000;
+        drawFrame(Math.min(t, total));
+        onFrame && onFrame(t / total);
+        if (t >= total) { done = true; playing = null; onEnd && onEnd(); return; }
+        raf = requestAnimationFrame(tick);
+      };
+      playing = { stop() { done = true; cancelAnimationFrame(raf); playing = null; onEnd && onEnd(true); } };
+      tick();
+    }
+
+    // 有音樂時一起播放（並接到錄影）
+    async function startMusic(total, dest) {
+      if (!music) return null;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      const ac = new AC();
+      try {
+        const buf = await ac.decodeAudioData(await music.arrayBuffer());
+        const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
+        const g = ac.createGain();
+        g.gain.setValueAtTime(1, ac.currentTime);
+        g.gain.setValueAtTime(1, ac.currentTime + Math.max(0, total - 1.5));
+        g.gain.linearRampToValueAtTime(0, ac.currentTime + total);
+        src.connect(g); g.connect(ac.destination);
+        let stream = null;
+        if (dest) { const d = ac.createMediaStreamDestination(); g.connect(d); stream = d.stream; }
+        src.start();
+        return { ac, stream, stop() { try { src.stop(); } catch (e) {} ac.close(); } };
+      } catch (e) { ac.close(); alert('這個音樂檔讀不到，請換 mp3 或 m4a'); return null; }
+    }
+
+    el('vPlay').onclick = async () => {
+      if (playing) { stop(); return; }
+      if (!photos.length) { alert('請先選照片'); return; }
+      const m = await startMusic(totalTime(), false);
+      el('vPlay').textContent = '⏹ 停止預覽';
+      run(null, () => { m && m.stop(); el('vPlay').textContent = '▶ 預覽'; });
+    };
+
+    function pickType() {
+      if (!window.MediaRecorder) return null;
+      const list = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+      return list.find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+    }
+
+    el('vMake').onclick = async () => {
+      if (playing) { stop(); return; }
+      if (!photos.length) { alert('請先選照片'); return; }
+      const type = pickType();
+      if (type === null || !cv.captureStream) {
+        alert('這個瀏覽器不能做影片。請把 iPad 更新到新版 iOS 後用 Safari，或用電腦的 Chrome。'); return;
+      }
+      const total = totalTime();
+      const vstream = cv.captureStream(30);
+      const m = await startMusic(total, true);
+      const tracks = [...vstream.getVideoTracks(), ...(m && m.stream ? m.stream.getAudioTracks() : [])];
+      let rec;
+      try { rec = new MediaRecorder(new MediaStream(tracks), type ? { mimeType: type, videoBitsPerSecond: 5000000 } : undefined); }
+      catch (e) { m && m.stop(); alert('這個瀏覽器不能做影片：' + e.message); return; }
+      const chunks = [];
+      rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+      rec.onstop = () => {
+        m && m.stop();
+        vstream.getTracks().forEach(t => t.stop());
+        if (rec.cancelled || !chunks.length) { el('vStatus').textContent = rec.cancelled ? '已取消。' : '沒有錄到畫面，請再試一次。'; return; }
+        const mime = rec.mimeType || type || 'video/webm';
+        const ext = mime.includes('mp4') ? 'mp4' : 'webm';
+        const blob = new Blob(chunks, { type: mime.split(';')[0] });
+        const url = URL.createObjectURL(blob);
+        const name = (data.name || '旅行') + '-' + new Date().toISOString().slice(0, 10) + '.' + ext;
+        el('vOut').hidden = false;
+        el('vVideo').src = url;
+        el('vDownload').href = url; el('vDownload').download = name;
+        el('vShare').hidden = !(navigator.canShare && navigator.canShare({ files: [new File([blob], name, { type: blob.type })] }));
+        el('vShare').onclick = () => navigator.share({ files: [new File([blob], name, { type: blob.type })], title: name }).catch(() => {});
+        el('vStatus').textContent = '完成了！影片約 ' + Math.round(blob.size / 1048576 * 10) / 10 + ' MB（' + ext + ' 格式）。';
+        el('vOut').scrollIntoView({ behavior: 'smooth' });
+      };
+      rec.start(1000);
+      el('vMake').textContent = '⏹ 取消';
+      el('vPlay').disabled = true;
+      el('vStatus').textContent = '製作中，畫面要保持亮著、不要切到別的 App…';
+      run(p => { el('vProg').style.width = Math.min(100, p * 100) + '%'; }, cancelled => {
+        rec.cancelled = !!cancelled;
+        setTimeout(() => { if (rec.state !== 'inactive') rec.stop(); }, cancelled ? 0 : 300);
+        el('vMake').textContent = '🎬 製作影片'; el('vPlay').disabled = false; el('vProg').style.width = '0';
+      });
+    };
+
+    ['vShape'].forEach(id => el(id).onchange = setSize);
+    ['vFx', 'vTitle', 'vEnd'].forEach(id => el(id).addEventListener('input', () => { if (!playing) drawFrame(Math.min(0.6, totalTime())); }));
+    if (!el('vTitle').value && data.name) el('vTitle').value = data.name;
+    document.querySelector('[data-tab=video]').addEventListener('click', () => { if (!playing) drawFrame(0); });
+    setSize();
+  })();
+</script>
+</body>
+</html>
