@@ -13,7 +13,7 @@
 
 ## 怎麼使用
 
-1. 用瀏覽器打開網站網址（GitHub Pages）。
+1. 用瀏覽器打開網站網址（https://yiru0724-source.github.io/travel-app/）。
 2. 上方分頁切換功能，資料會存在自己的裝置上。
 
 ## 怎麼更新
